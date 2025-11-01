@@ -26,11 +26,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectSysStudentList" parameterType="SysStudent" resultMap="SysStudentResult">
         <include refid="selectSysStudentVo"/>
         <where>  
-            <if test="studentNo != null  and studentNo != ''"> and student_no = #{studentNo}</if>
+            <if test="studentNo != null  and studentNo != ''"> and student_no like concat('%', #{studentNo}, '%')</if>
             <if test="name != null  and name != ''"> and name like concat('%', #{name}, '%')</if>
             <if test="gender != null  and gender != ''"> and gender = #{gender}</if>
             <if test="major != null  and major != ''"> and major like concat('%', #{major}, '%')</if>
         </where>
+        order by create_time asc
     </select>
     
     <select id="selectSysStudentById" parameterType="Long" resultMap="SysStudentResult">
@@ -41,6 +42,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <insert id="insertSysStudent" parameterType="SysStudent" useGeneratedKeys="true" keyProperty="studentId">
         insert into sys_student
         <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="studentId != null">student_id,</if>
             <if test="studentNo != null and studentNo != ''">student_no,</if>
             <if test="name != null and name != ''">name,</if>
             <if test="gender != null">gender,</if>
@@ -54,6 +56,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="remark != null">remark,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="studentId != null">#{studentId},</if>
             <if test="studentNo != null and studentNo != ''">#{studentNo},</if>
             <if test="name != null and name != ''">#{name},</if>
             <if test="gender != null">#{gender},</if>
@@ -94,4 +97,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{studentId}
         </foreach>
     </delete>
+
+    <select id="selectAllStudentIds" resultType="Long">
+        select student_id from sys_student order by student_id
+    </select>
+
+    <select id="selectMaxStudentId" resultType="Long">
+        select IFNULL(MAX(student_id), 0) from sys_student
+    </select>
 </mapper>

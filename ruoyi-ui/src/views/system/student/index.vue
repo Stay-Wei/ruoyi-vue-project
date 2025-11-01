@@ -83,7 +83,11 @@
 
     <el-table v-loading="loading" :data="studentList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="学生ID" align="center" prop="studentId" />
+      <el-table-column label="序号" align="center" width="80">
+        <template slot-scope="scope">
+          {{ getIndex(scope.$index) }}
+        </template>
+      </el-table-column>
       <el-table-column label="学号" align="center" prop="studentNo" />
       <el-table-column label="姓名" align="center" prop="name" />
       
@@ -93,8 +97,8 @@
           <el-image 
             v-if="scope.row.avatar"
             style="width: 50px; height: 50px; border-radius: 50%;"
-            :src="scope.row.avatar"
-            :preview-src-list="[scope.row.avatar]"
+            :src="getAvatarUrl(scope.row.avatar)"
+            :preview-src-list="[getAvatarUrl(scope.row.avatar)]"
             fit="cover"
           ></el-image>
           <div v-else style="width: 50px; height: 50px; border-radius: 50%; background: #f5f5f5; display: flex; align-items: center; justify-content: center;">
@@ -152,11 +156,12 @@
         <el-form-item label="头像">
           <el-upload
             class="avatar-uploader"
-            action="/api/common/upload"
+            :action="uploadUrl"
+            :headers="uploadHeaders"
             :show-file-list="false"
             :on-success="handleAvatarSuccess"
             :before-upload="beforeAvatarUpload">
-            <img v-if="form.avatar" :src="form.avatar" class="avatar">
+            <img v-if="form.avatar" :src="getAvatarUrl(form.avatar)" class="avatar">
             <i v-else class="el-icon-plus avatar-uploader-icon"></i>
           </el-upload>
         </el-form-item>
@@ -191,7 +196,9 @@
 </template>
 
 <script>
-import { listStudent, getStudent, delStudent, addStudent, updateStudent, exportStudent } from "@/api/system/student";
+import { listStudent, getStudent, delStudent, addStudent, updateStudent } from "@/api/system/student";
+import { getToken } from "@/utils/auth";
+import { isExternal } from "@/utils/validate";
 
 export default {
   name: "Student",
@@ -217,6 +224,8 @@ export default {
       open: false,
       // 性别字典
       genderOptions: [],
+      // 上传地址
+      uploadUrl: process.env.VUE_APP_BASE_API + "/common/upload",
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -239,6 +248,14 @@ export default {
       }
     };
   },
+  computed: {
+    // 上传请求头（动态获取token）
+    uploadHeaders() {
+      return {
+        Authorization: "Bearer " + getToken(),
+      };
+    }
+  },
   created() {
     this.getList();
     this.getDicts("sys_user_sex").then(response => {
@@ -255,9 +272,20 @@ export default {
         this.loading = false;
       });
     },
+    /** 计算序号 */
+    getIndex(index) {
+      // 序号 = (当前页码 - 1) * 每页数量 + 索引 + 1
+      return (this.queryParams.pageNum - 1) * this.queryParams.pageSize + index + 1;
+    },
     // 性别字典翻译
     genderFormat(row, column) {
-      return this.selectDictLabel(this.genderOptions, row.gender);
+      // 根据字典值转换：0=男，1=女
+      if (row.gender === "0" || row.gender === 0) {
+        return "男";
+      } else if (row.gender === "1" || row.gender === 1) {
+        return "女";
+      }
+      return row.gender || "";
     },
     // 取消按钮
     cancel() {
@@ -315,15 +343,19 @@ export default {
         if (valid) {
           if (this.form.studentId != null) {
             updateStudent(this.form).then(response => {
-              this.msgSuccess("修改成功");
+              this.$modal.msgSuccess("修改成功");
               this.open = false;
               this.getList();
+            }).catch(() => {
+              // 错误处理已在request.js的拦截器中处理
             });
           } else {
             addStudent(this.form).then(response => {
-              this.msgSuccess("新增成功");
+              this.$modal.msgSuccess("新增成功");
               this.open = false;
               this.getList();
+            }).catch(() => {
+              // 错误处理已在request.js的拦截器中处理
             });
           }
         }
@@ -340,27 +372,46 @@ export default {
           return delStudent(studentIds);
         }).then(() => {
           this.getList();
-          this.msgSuccess("删除成功");
+          this.$modal.msgSuccess("删除成功");
         })
     },
     /** 导出按钮操作 */
     handleExport() {
-      const queryParams = this.queryParams;
-      this.$confirm('是否确认导出所有学生信息数据项?', "警告", {
-          confirmButtonText: "确定",
-          cancelButtonText: "取消",
-          type: "warning"
-        }).then(function() {
-          return exportStudent(queryParams);
-        }).then(response => {
-          this.download(response.msg);
-        })
+      // 如果有选中的数据，只导出选中的数据；否则导出所有数据
+      const params = {
+        ...this.queryParams
+      };
+      if (this.ids && this.ids.length > 0) {
+        params.studentIds = this.ids;
+      }
+      this.download('system/student/export', params, `student_${new Date().getTime()}.xlsx`)
     },
     /** 头像上传成功处理 */
     handleAvatarSuccess(response, file) {
-      // 假设后端返回 { fileName: '文件名', url: '文件访问地址' }
-      this.form.avatar = response.url;
-      this.$message.success('头像上传成功');
+      // 后端返回格式 { code: 200, fileName: '文件路径' }
+      if (response.code === 200) {
+        this.form.avatar = response.fileName;
+        this.$message.success('头像上传成功');
+      } else {
+        this.$message.error(response.msg || '头像上传失败');
+      }
+    },
+    /** 获取头像完整URL */
+    getAvatarUrl(avatar) {
+      if (!avatar) {
+        return "";
+      }
+      // 如果是外部链接，直接返回
+      if (isExternal(avatar)) {
+        return avatar;
+      }
+      // 如果已经包含baseURL，直接返回
+      const baseUrl = process.env.VUE_APP_BASE_API;
+      if (avatar.indexOf(baseUrl) !== -1) {
+        return avatar;
+      }
+      // 否则拼接baseURL
+      return baseUrl + avatar;
     },
     /** 上传前校验 */
     beforeAvatarUpload(file) {

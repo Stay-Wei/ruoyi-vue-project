@@ -37,4 +37,14 @@ public interface SysStudentMapper
      * 批量删除学生信息
      */
     public int deleteSysStudentByIds(Long[] studentIds);
+
+    /**
+     * 查询当前所有学生ID（用于查找空缺）
+     */
+    public List<Long> selectAllStudentIds();
+
+    /**
+     * 查询最大学生ID
+     */
+    public Long selectMaxStudentId();
 }

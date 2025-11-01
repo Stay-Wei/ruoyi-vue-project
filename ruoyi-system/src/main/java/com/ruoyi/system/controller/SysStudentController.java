@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
@@ -49,9 +50,22 @@ public class SysStudentController extends BaseController
     @PreAuthorize("@ss.hasPermi('system:student:export')")
     @Log(title = "学生信息", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysStudent sysStudent)
+    public void export(HttpServletResponse response, SysStudent sysStudent, @RequestParam(value = "studentIds", required = false) Long[] studentIds)
     {
-        List<SysStudent> list = sysStudentService.selectSysStudentList(sysStudent);
+        List<SysStudent> list;
+        if (studentIds != null && studentIds.length > 0) {
+            // 如果指定了学生ID数组，只导出选中的学生
+            list = new java.util.ArrayList<>();
+            for (Long studentId : studentIds) {
+                SysStudent student = sysStudentService.selectSysStudentById(studentId);
+                if (student != null) {
+                    list.add(student);
+                }
+            }
+        } else {
+            // 否则导出所有符合条件的学生
+            list = sysStudentService.selectSysStudentList(sysStudent);
+        }
         ExcelUtil<SysStudent> util = new ExcelUtil<SysStudent>(SysStudent.class);
         util.exportExcel(response, list, "学生信息数据");
     }

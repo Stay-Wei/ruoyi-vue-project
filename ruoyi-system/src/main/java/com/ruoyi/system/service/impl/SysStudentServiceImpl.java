@@ -36,11 +36,43 @@ public class SysStudentServiceImpl implements ISysStudentService
 
     /**
      * 新增学生信息
+     * 自动查找并设置最小可用的学生ID
      */
     @Override
     public int insertSysStudent(SysStudent sysStudent)
     {
+        // 查找最小可用的学生ID
+        Long nextId = findNextAvailableStudentId();
+        if (nextId != null) {
+            sysStudent.setStudentId(nextId);
+        }
+        // 如果sysStudent的studentId为null，则使用数据库自增
         return sysStudentMapper.insertSysStudent(sysStudent);
+    }
+
+    /**
+     * 查找下一个可用的学生ID
+     * 优先使用最小的空缺ID，如果没有空缺则使用最大ID+1
+     */
+    private Long findNextAvailableStudentId()
+    {
+        List<Long> usedIds = sysStudentMapper.selectAllStudentIds();
+        Long maxId = sysStudentMapper.selectMaxStudentId();
+        
+        if (usedIds == null || usedIds.isEmpty()) {
+            // 如果没有任何记录，从1开始
+            return 1L;
+        }
+        
+        // 查找最小的空缺ID
+        for (long i = 1; i <= maxId; i++) {
+            if (!usedIds.contains(i)) {
+                return i;
+            }
+        }
+        
+        // 如果没有空缺，返回最大ID+1
+        return maxId + 1;
     }
 
     /**
