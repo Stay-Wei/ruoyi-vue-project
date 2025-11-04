@@ -31,7 +31,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="gender != null  and gender != ''"> and gender = #{gender}</if>
             <if test="major != null  and major != ''"> and major like concat('%', #{major}, '%')</if>
         </where>
-        order by create_time asc
+        <!-- 排序由 PageHelper 在 Controller 中统一处理，默认按创建时间倒序（最新的在前） -->
     </select>
     
     <select id="selectSysStudentById" parameterType="Long" resultMap="SysStudentResult">
@@ -50,10 +50,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="major != null">major,</if>
             <if test="avatar != null">avatar,</if>
             <if test="createBy != null">create_by,</if>
-            <if test="createTime != null">create_time,</if>
-            <if test="updateBy != null">update_by,</if>
-            <if test="updateTime != null">update_time,</if>
             <if test="remark != null">remark,</if>
+            create_time
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="studentId != null">#{studentId},</if>
@@ -64,10 +62,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="major != null">#{major},</if>
             <if test="avatar != null">#{avatar},</if>
             <if test="createBy != null">#{createBy},</if>
-            <if test="createTime != null">#{createTime},</if>
-            <if test="updateBy != null">#{updateBy},</if>
-            <if test="updateTime != null">#{updateTime},</if>
             <if test="remark != null">#{remark},</if>
+            NOW()
          </trim>
     </insert>
 

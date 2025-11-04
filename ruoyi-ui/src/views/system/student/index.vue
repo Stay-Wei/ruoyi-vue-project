@@ -81,15 +81,15 @@
       <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="studentList" @selection-change="handleSelectionChange">
+    <el-table v-loading="loading" :data="studentList" @selection-change="handleSelectionChange" @sort-change="handleSortChange">
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" align="center" width="80">
         <template slot-scope="scope">
           {{ getIndex(scope.$index) }}
         </template>
       </el-table-column>
-      <el-table-column label="学号" align="center" prop="studentNo" />
-      <el-table-column label="姓名" align="center" prop="name" />
+      <el-table-column label="学号" align="center" prop="studentNo" sortable="custom" />
+      <el-table-column label="姓名" align="center" prop="name" sortable="custom" />
       
       <!-- 头像列 -->
       <el-table-column label="头像" align="center" width="100">
@@ -107,13 +107,13 @@
         </template>
       </el-table-column>
       
-      <el-table-column label="性别" align="center" prop="gender" :formatter="genderFormat" />
-      <el-table-column label="入学日期" align="center" prop="enrollmentDate" width="180">
+      <el-table-column label="性别" align="center" prop="gender" :formatter="genderFormat" sortable="custom" />
+      <el-table-column label="入学日期" align="center" prop="enrollmentDate" width="180" sortable="custom">
         <template slot-scope="scope">
           <span>{{ parseTime(scope.row.enrollmentDate, '{y}-{m}-{d}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="专业" align="center" prop="major" />
+      <el-table-column label="专业" align="center" prop="major" sortable="custom" />
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button
@@ -146,7 +146,7 @@
     <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="学号" prop="studentNo">
-          <el-input v-model="form.studentNo" placeholder="请输入学号" />
+          <el-input v-model="form.studentNo" placeholder="请输入学号" :disabled="form.studentId != null" />
         </el-form-item>
         <el-form-item label="姓名" prop="name">
           <el-input v-model="form.name" placeholder="请输入姓名" />
@@ -233,7 +233,9 @@ export default {
         studentNo: null,
         name: null,
         gender: null,
-        major: null
+        major: null,
+        orderByColumn: null,
+        isAsc: null
       },
       // 表单参数
       form: {},
@@ -279,13 +281,14 @@ export default {
     },
     // 性别字典翻译
     genderFormat(row, column) {
-      // 根据字典值转换：0=男，1=女
-      if (row.gender === "0" || row.gender === 0) {
-        return "男";
-      } else if (row.gender === "1" || row.gender === 1) {
-        return "女";
+      // 根据字典数据转换性别值
+      const gender = row.gender;
+      if (gender == null || gender === "") {
+        return "";
       }
-      return row.gender || "";
+      // 在字典选项中查找对应的标签
+      const genderOption = this.genderOptions.find(item => item.dictValue == gender);
+      return genderOption ? genderOption.dictLabel : gender;
     },
     // 取消按钮
     cancel() {
@@ -313,7 +316,24 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.resetForm("queryForm");
+      this.queryParams.orderByColumn = null;
+      this.queryParams.isAsc = null;
       this.handleQuery();
+    },
+    /** 排序变化 */
+    handleSortChange(column) {
+      if (column.prop) {
+        this.queryParams.orderByColumn = column.prop;
+        if (column.order === "ascending") {
+          this.queryParams.isAsc = "asc";
+        } else if (column.order === "descending") {
+          this.queryParams.isAsc = "desc";
+        } else {
+          this.queryParams.orderByColumn = null;
+          this.queryParams.isAsc = null;
+        }
+        this.getList();
+      }
     },
     // 多选框选中数据
     handleSelectionChange(selection) {

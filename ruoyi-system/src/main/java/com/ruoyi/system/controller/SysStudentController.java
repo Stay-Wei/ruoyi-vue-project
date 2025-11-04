@@ -21,6 +21,11 @@ import com.ruoyi.system.domain.SysStudent;
 import com.ruoyi.system.service.ISysStudentService;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.core.page.TableSupport;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.utils.ServletUtils;
+import com.github.pagehelper.PageHelper;
+import com.ruoyi.common.utils.sql.SqlUtil;
 
 /**
  * 学生信息Controller
@@ -39,7 +44,29 @@ public class SysStudentController extends BaseController
     @GetMapping("/list")
     public TableDataInfo list(SysStudent sysStudent)
     {
-        startPage();
+        // 获取排序参数
+        String orderByColumn = ServletUtils.getParameter(TableSupport.ORDER_BY_COLUMN);
+        String isAsc = ServletUtils.getParameter(TableSupport.IS_ASC);
+        
+        // 如果没有指定排序，设置默认排序：按创建时间倒序（最新的在前）
+        if (StringUtils.isEmpty(orderByColumn))
+        {
+            orderByColumn = "createTime";
+            isAsc = "desc";
+        }
+        
+        // 构建排序字符串
+        String orderBy = StringUtils.toUnderScoreCase(orderByColumn) + " " + isAsc;
+        orderBy = SqlUtil.escapeOrderBySql(orderBy);
+        
+        // 获取分页参数
+        Integer pageNum = ServletUtils.getParameterToInt(TableSupport.PAGE_NUM, 1);
+        Integer pageSize = ServletUtils.getParameterToInt(TableSupport.PAGE_SIZE, 10);
+        Boolean reasonable = ServletUtils.getParameterToBool(TableSupport.REASONABLE, true);
+        
+        // 设置分页和排序
+        PageHelper.startPage(pageNum, pageSize, orderBy).setReasonable(reasonable);
+        
         List<SysStudent> list = sysStudentService.selectSysStudentList(sysStudent);
         return getDataTable(list);
     }
